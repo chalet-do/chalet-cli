@@ -161,6 +161,25 @@ func TestToolsSplitByEffectWithHonestAnnotations(t *testing.T) {
 	}
 }
 
+func TestADomainsWriteToolNamesItsActionsInTheDestructiveTool(t *testing.T) {
+	cat := recordedCatalog(t)
+	cat.Operations = append(cat.Operations,
+		Operation{Domain: "todos", Name: "merge", Effect: "destructive"},
+		Operation{Domain: "todos", Name: "archive", Effect: "destructive"})
+	server, err := New(cat, &chalet.Client{BaseURL: "http://localhost:1", Account: "1"}, nil, Config{Writes: true}, "test", slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := mcptest.ListTools(t, mcptest.Connect(t, server.MCP))
+
+	if got := tools["chalet_todos_write"].Description; !strings.Contains(got, "live in the chalet_destructive tool: archive, merge.") {
+		t.Errorf("chalet_todos_write does not say where merge is: %q", got)
+	}
+	if got := tools["chalet_my"].Description; strings.Contains(got, "chalet_destructive") {
+		t.Errorf("chalet_my has no action there: %q", got)
+	}
+}
+
 func TestInstructionsCarryTheRules(t *testing.T) {
 	session, _, _ := serve(t, Config{}, nil)
 
