@@ -161,34 +161,22 @@ func TestToolsSplitByEffectWithHonestAnnotations(t *testing.T) {
 	}
 }
 
-// A domain's trash, archive and merge are in another tool than its other
-// actions, so each of its own tools says which they are and where.
-func TestADomainsToolsNameItsActionsInTheDestructiveTool(t *testing.T) {
-	cat, err := ParseCatalog([]byte(`{"version": "1.0", "domains": [{"key": "crm", "title": "Clients", "blurb": "The CRM."}, {"key": "my", "title": "My work", "blurb": "Yours."}], "operations": [
-		{"domain": "my", "name": "work", "effect": "read", "method": "GET", "path": "/my"},
-		{"domain": "crm", "name": "find", "effect": "read", "method": "GET", "path": "/directories/1"},
-		{"domain": "crm", "name": "update_values", "effect": "write", "method": "PATCH", "path": "/records/1"},
-		{"domain": "crm", "name": "merge", "effect": "destructive", "method": "POST", "path": "/records/1/merge"},
-		{"domain": "crm", "name": "archive_view", "effect": "destructive", "method": "POST", "path": "/views/1/archival"}]}`))
+func TestADomainsWriteToolNamesItsActionsInTheDestructiveTool(t *testing.T) {
+	cat := recordedCatalog(t)
+	cat.Operations = append(cat.Operations,
+		Operation{Domain: "todos", Name: "merge", Effect: "destructive"},
+		Operation{Domain: "todos", Name: "archive", Effect: "destructive"})
+	server, err := New(cat, &chalet.Client{BaseURL: "http://localhost:1", Account: "1"}, nil, Config{Writes: true}, "test", slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	domains, err := cat.GatewayDomains()
-	if err != nil {
-		t.Fatal(err)
-	}
+	tools := mcptest.ListTools(t, mcptest.Connect(t, server.MCP))
 
-	blurbs := map[string]string{}
-	for _, d := range domains {
-		blurbs[d.ToolName()] = d.Description()
+	if got := tools["chalet_todos_write"].Description; !strings.Contains(got, "live in the chalet_destructive tool: archive, merge.") {
+		t.Errorf("chalet_todos_write does not say where merge is: %q", got)
 	}
-	for _, tool := range []string{"chalet_crm", "chalet_crm_write"} {
-		if !strings.Contains(blurbs[tool], "live in the chalet_destructive tool: archive_view, merge.") {
-			t.Errorf("%s does not say where merge is: %q", tool, blurbs[tool])
-		}
-	}
-	if strings.Contains(blurbs["chalet_my"], "chalet_destructive") {
-		t.Errorf("chalet_my has nothing there: %q", blurbs["chalet_my"])
+	if got := tools["chalet_my"].Description; strings.Contains(got, "chalet_destructive") {
+		t.Errorf("chalet_my has no action there: %q", got)
 	}
 }
 

@@ -121,11 +121,12 @@ func (c *Catalog) Narrow(names []string) (*Catalog, error) {
 
 // GatewayDomains groups the operations into tools by effect: a read tool per
 // domain (chalet_todos), a write sibling (chalet_todos_write), and one
-// chalet_destructive for every trash, archive, merge and removal — so each
-// tool's annotations are true of everything in it (api-spec §14.4).
+// chalet_destructive for every destructive operation — so each tool's
+// annotations are true of everything in it (api-spec §14.4).
 //
-// A domain's tools name its actions that went there, so an agent that reads
-// only the CRM's two tools still learns that it can merge two records.
+// A domain's write tool names its actions that went there, so an agent that
+// reads only the CRM's tools still learns that it can merge two records. The
+// two are served together or not at all; a read-only server has neither.
 //
 // The rules are the server's instructions alone: a tool's description says
 // what the tool does, and an app directory's review rejects one that tells
@@ -136,8 +137,8 @@ func (c *Catalog) GatewayDomains() ([]gateway.Domain, error) {
 	destructive := &catalog.Domain{
 		Key:   "destructive",
 		Tool:  "chalet_destructive",
-		Title: "Chalet: trash, archive, merge, remove",
-		Blurb: "Every action in Chalet that hides work or takes something away: trash, archive, merge, cancel, remove. A call here only hands the person you act for Chalet's confirm page: nothing happens until they click there.",
+		Title: "Chalet: destructive actions",
+		Blurb: "Chalet's destructive actions, from every domain. A call here only hands the person you act for Chalet's confirm page: nothing happens until they click there.",
 	}
 	elsewhere := map[string][]string{} // a domain's actions in chalet_destructive
 
@@ -165,17 +166,15 @@ func (c *Catalog) GatewayDomains() ([]gateway.Domain, error) {
 		if read != nil && write != nil {
 			read.Counterpart, write.Counterpart = write.Tool, read.Tool
 		}
-		for _, d := range []*catalog.Domain{read, write} {
-			if d == nil {
-				continue
-			}
+		if read != nil {
+			domains = append(domains, sorted(read))
+		}
+		if write != nil {
 			if actions := elsewhere[key]; len(actions) > 0 {
 				sort.Strings(actions)
-				// "When served", as the gateway says of a counterpart: a
-				// read-only server holds that tool back.
-				d.Blurb += fmt.Sprintf(" More of its actions, when served, live in the %s tool: %s.", destructive.Tool, strings.Join(actions, ", "))
+				write.Blurb += fmt.Sprintf(" More of its actions live in the %s tool: %s.", destructive.Tool, strings.Join(actions, ", "))
 			}
-			domains = append(domains, sorted(d))
+			domains = append(domains, sorted(write))
 		}
 	}
 	if len(destructive.Operations) > 0 {
