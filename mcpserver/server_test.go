@@ -161,6 +161,37 @@ func TestToolsSplitByEffectWithHonestAnnotations(t *testing.T) {
 	}
 }
 
+// A domain's trash, archive and merge are in another tool than its other
+// actions, so each of its own tools says which they are and where.
+func TestADomainsToolsNameItsActionsInTheDestructiveTool(t *testing.T) {
+	cat, err := ParseCatalog([]byte(`{"version": "1.0", "domains": [{"key": "crm", "title": "Clients", "blurb": "The CRM."}, {"key": "my", "title": "My work", "blurb": "Yours."}], "operations": [
+		{"domain": "my", "name": "work", "effect": "read", "method": "GET", "path": "/my"},
+		{"domain": "crm", "name": "find", "effect": "read", "method": "GET", "path": "/directories/1"},
+		{"domain": "crm", "name": "update_values", "effect": "write", "method": "PATCH", "path": "/records/1"},
+		{"domain": "crm", "name": "merge", "effect": "destructive", "method": "POST", "path": "/records/1/merge"},
+		{"domain": "crm", "name": "archive_view", "effect": "destructive", "method": "POST", "path": "/views/1/archival"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	domains, err := cat.GatewayDomains()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	blurbs := map[string]string{}
+	for _, d := range domains {
+		blurbs[d.ToolName()] = d.Description()
+	}
+	for _, tool := range []string{"chalet_crm", "chalet_crm_write"} {
+		if !strings.Contains(blurbs[tool], "live in the chalet_destructive tool: archive_view, merge.") {
+			t.Errorf("%s does not say where merge is: %q", tool, blurbs[tool])
+		}
+	}
+	if strings.Contains(blurbs["chalet_my"], "chalet_destructive") {
+		t.Errorf("chalet_my has nothing there: %q", blurbs["chalet_my"])
+	}
+}
+
 func TestInstructionsCarryTheRules(t *testing.T) {
 	session, _, _ := serve(t, Config{}, nil)
 
