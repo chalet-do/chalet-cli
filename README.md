@@ -117,8 +117,10 @@ a profile.
   comment or a chat line — as smaller copies that Chalet makes for it. Your
   token goes only to your Chalet, never to where the files are stored.
 - Claude can put files from your computer into Chalet's Docs & Files: it
-  names each file's full path, and chalet sends it up. chalet never sends a
-  hidden file, or one in a hidden folder such as `~/.ssh`.
+  names each file's full path, and chalet sends it up. chalet sends a file
+  only from your Downloads, Desktop and Documents folders and the system's
+  temporary one, and never a hidden file. To choose the folders yourself, name
+  them all: `chalet mcp --files ~/Downloads,~/Pictures/Venues`.
 - Claude never trashes or archives anything by itself. It opens Chalet's
   confirm page in your browser, and nothing happens until you click there. The
   link works for ten minutes, and only for you.

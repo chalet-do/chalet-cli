@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
@@ -27,6 +30,7 @@ const (
 func mcpCommand() *cobra.Command {
 	var cfg mcpserver.Config
 	var readOnly bool
+	var folders []string
 
 	cmd := &cobra.Command{
 		Use:   "mcp",
@@ -34,7 +38,8 @@ func mcpCommand() *cobra.Command {
 		Long: "Run an MCP server on stdin/stdout, for Claude Code and Claude Desktop.\n\n" +
 			"It reads and writes; --read-only serves the reading tools alone. A trash\n" +
 			"or an archive only opens Chalet's confirm page in your browser: nothing\n" +
-			"happens until you click there.\n\n" +
+			"happens until you click there. It sends files only from the folders --files\n" +
+			"names.\n\n" +
 			"  claude mcp add --scope user chalet -- chalet mcp",
 		Args: cobra.NoArgs,
 		Annotations: map[string]string{
@@ -46,6 +51,9 @@ func mcpCommand() *cobra.Command {
 
 			_, client, err := client(cmd.Context())
 			if err != nil {
+				return err
+			}
+			if client.Folders, err = expanded(folders); err != nil {
 				return err
 			}
 			cfg.Writes, cfg.SignIn = !readOnly, signIn
@@ -81,7 +89,27 @@ func mcpCommand() *cobra.Command {
 	cmd.Flags().Bool("writes", true, "")
 	_ = cmd.Flags().MarkHidden("writes")
 	cmd.Flags().StringSliceVar(&cfg.Domains, "domains", nil, "serve only these domains (comma-separated, e.g. my,todos)")
+	cmd.Flags().StringSliceVar(&folders, "files", chalet.DefaultFolders(), "send files only from these folders (comma-separated)")
 	return cmd
+}
+
+// expanded writes out a leading ~, which no shell does for a client's config.
+func expanded(folders []string) ([]string, error) {
+	whole := make([]string, len(folders))
+	for i, folder := range folders {
+		if rest, ok := strings.CutPrefix(folder, "~"); ok && (rest == "" || rest[0] == '/' || rest[0] == filepath.Separator) {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return nil, err
+			}
+			folder = filepath.Join(home, rest)
+		}
+		if !filepath.IsAbs(folder) {
+			return nil, fmt.Errorf("--files %s: give the folder's full path", folder)
+		}
+		whole[i] = folder
+	}
+	return whole, nil
 }
 
 // account is the profile's account, as the server names it to Claude: the
