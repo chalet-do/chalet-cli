@@ -38,10 +38,11 @@ only HTTP uses belongs here.
   format `upload` takes local files. `uploadFiles` (`mcpserver`)
   puts each full path up first — the app's direct upload, then the bytes to
   storage without the token (`chalet.Client.Upload`) — and sends the signed
-  id in its place. Never a relative path, never a hidden file or one in a
-  hidden folder: the path comes from an agent. A server that does not run
-  where the person's files are implements `API` with an `Upload` that
-  refuses: there a full path is a `bad_request`.
+  id in its place. The path comes from an agent, so a file goes only from the
+  folders the person named (`chalet mcp --files`, `chalet.Client.Folders`,
+  links followed), and never by a relative path or a hidden one. A server
+  that does not run where the person's files are implements `API` with an
+  `Upload` that refuses: there a full path is a `bad_request`.
 - A text result is cut below 140,000 bytes where the cut can be explained
   (`capped`, the toolkit's `result.Cap`): Claude takes about 150,000
   characters of one. Not a picture: the cap would withhold it whole, and it

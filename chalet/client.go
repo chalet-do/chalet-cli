@@ -33,6 +33,9 @@ type Client struct {
 	Tokens    oauth2.TokenSource
 	UserAgent string
 	HTTP      *http.Client
+	// Folders are the ones Upload may send a file from, links followed;
+	// DefaultFolders where none is named.
+	Folders []string
 }
 
 // Response is an answer as it came: the status, the headers and the body.
