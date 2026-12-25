@@ -31,6 +31,11 @@ and install it:
 system from the same page, unpack it, and move `chalet` (`chalet.exe` on
 Windows) to a folder on your `PATH`.
 
+A file from the release page carries a signed record of the commit and the run
+that built it, which the [GitHub CLI](https://cli.github.com) checks:
+
+    gh attestation verify chalet_*.tar.gz --repo chalet-do/chalet-cli
+
 Check that it works:
 
     chalet --version
