@@ -39,7 +39,7 @@ jobs:
 
       # Says, signed, which commit and which run built each file:
       # gh attestation verify <file> --repo chalet-do/chalet-cli
-      - uses: actions/attest-build-provenance@v4.2.2
+      - uses: actions/attest@v4
         with:
           subject-path: |
             dist/*.tar.gz
