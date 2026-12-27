@@ -20,14 +20,15 @@ import (
 // Two requests: the blob and its signed URL from the app, with the token; then
 // the bytes to that URL, without it.
 //
-// Only a full path, and never a hidden file or one in a hidden folder: the
-// call comes from an agent, and ~/.ssh is no file anyone means to share.
+// The call comes from an agent, so only a file in one of the client's folders
+// goes, by its full path, and never a hidden one.
 func (c *Client) Upload(ctx context.Context, path string) (string, error) {
-	if err := shareable(path); err != nil {
+	real, err := c.shareable(path)
+	if err != nil {
 		return "", err
 	}
 
-	file, err := os.Open(path)
+	file, err := os.Open(real)
 	if err != nil {
 		return "", err
 	}
@@ -73,16 +74,59 @@ func (c *Client) Upload(ctx context.Context, path string) (string, error) {
 	return answer.SignedID, nil
 }
 
-func shareable(path string) error {
-	if !filepath.IsAbs(path) {
-		return fmt.Errorf("%q is not a full path: give the file's whole path, from the root", path)
+// DefaultFolders is where people put what they mean to share, and where an
+// agent writes what it makes for them.
+func DefaultFolders() []string {
+	folders := []string{os.TempDir()}
+	if filepath.Separator == '/' && folders[0] != "/tmp" {
+		folders = append(folders, "/tmp")
 	}
-	for part := range strings.SplitSeq(filepath.Clean(path), string(filepath.Separator)) {
-		if strings.HasPrefix(part, ".") {
-			return fmt.Errorf("%s is hidden, or in a hidden folder: chalet never sends one", path)
+	if home, err := os.UserHomeDir(); err == nil {
+		for _, name := range []string{"Downloads", "Desktop", "Documents"} {
+			folders = append(folders, filepath.Join(home, name))
 		}
 	}
-	return nil
+	return folders
+}
+
+// shareable is the file a path leads to, every link in it followed, if that is
+// inside one of the client's folders. A key in a project's folder is hidden by
+// nothing, so what an agent may send is named, not what it may not.
+func (c *Client) shareable(path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf("%q is not a full path: give the file's whole path, from the root", path)
+	}
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+
+	folders := c.Folders
+	if folders == nil {
+		folders = DefaultFolders()
+	}
+	for _, folder := range folders {
+		root, err := filepath.EvalSymlinks(folder)
+		if err != nil {
+			continue
+		}
+		if inside, err := filepath.Rel(root, real); err == nil && filepath.IsLocal(inside) {
+			if hidden(inside) {
+				return "", fmt.Errorf("%s is hidden, or in a hidden folder: chalet never sends one", path)
+			}
+			return real, nil
+		}
+	}
+	return "", fmt.Errorf("%s is outside the folders chalet may send from (%s): the person you act for chooses them", path, strings.Join(folders, ", "))
+}
+
+func hidden(path string) bool {
+	for part := range strings.SplitSeq(path, string(filepath.Separator)) {
+		if strings.HasPrefix(part, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 // The checksum storage checks the bytes against, and the type: by the name,

@@ -56,12 +56,24 @@ func TestUploadAsAPageDoes(t *testing.T) {
 	}
 }
 
-func TestUploadOnlyAFullPathAndNothingHidden(t *testing.T) {
-	client := &Client{BaseURL: "http://localhost:1", Token: "chalet_pat_x"}
+func TestUploadOnlyFromItsFoldersAndNothingHidden(t *testing.T) {
+	shared, project := t.TempDir(), t.TempDir()
+	for _, path := range []string{filepath.Join(shared, ".env"), filepath.Join(shared, ".ssh", "key"), filepath.Join(project, "config", "master.key")} {
+		os.MkdirAll(filepath.Dir(path), 0o700)
+		os.WriteFile(path, []byte("secret"), 0o600)
+	}
+	if err := os.Symlink(filepath.Join(project, "config", "master.key"), filepath.Join(shared, "notes.txt")); err != nil {
+		t.Skip("no links on this system: ", err)
+	}
+
+	client := &Client{BaseURL: "http://localhost:1", Token: "chalet_pat_x", Folders: []string{shared}}
 	for path, says := range map[string]string{
-		"notes.txt":                               "full path",
-		filepath.Join(t.TempDir(), ".env"):        "hidden",
-		filepath.Join(t.TempDir(), ".ssh", "key"): "hidden",
+		"notes.txt":                                    "full path",
+		filepath.Join(shared, ".env"):                  "hidden",
+		filepath.Join(shared, ".ssh", "key"):           "hidden",
+		filepath.Join(project, "config", "master.key"): "outside the folders",
+		filepath.Join(shared, "notes.txt"):             "outside the folders", // a link to the key
+		filepath.Join(shared, "..", filepath.Base(project), "config", "master.key"): "outside the folders",
 	} {
 		if _, err := client.Upload(context.Background(), path); err == nil || !strings.Contains(err.Error(), says) {
 			t.Errorf("%s: got %v, want an error saying %q", path, err, says)
