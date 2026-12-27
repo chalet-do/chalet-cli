@@ -15,7 +15,7 @@ jobs:
       matrix:
         # Not macos-latest: GitHub is short of its Apple silicon computers. The
         # job is cancelled after a quarter of an hour, and a release with it.
-        os: [ubuntu-latest, macos-26-intel, windows-latest]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
